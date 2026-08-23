@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Resize selected SPIDEY PNGs and emit LVGL 9 RGB565A8 C assets."""
+"""Embed the final 240x320 SPIDEY PNG artwork without resizing it."""
 
 from __future__ import annotations
 
@@ -14,27 +14,42 @@ from PIL import Image, ImageDraw
 class Asset:
     name: str
     source: str
-    width: int
-    height: int
 
 
 ASSETS = (
-    Asset("frame", "01_console_frame.png", 240, 320),
-    Asset("hud", "02_hud_top.png", 206, 24),
-    Asset("ruler", "03_hud_left_ruler.png", 14, 194),
-    Asset("spider_button", "04_spider_button.png", 32, 36),
-    Asset("tracking_button", "08_binocular_button.png", 34, 38),
-    Asset("character_land", "09_masked_character_land.png", 48, 54),
-    Asset("character_man", "09_masked_character_man.png", 34, 68),
-    Asset("marker_green", "22_map_marker_green.png", 22, 22),
-    Asset("marker_red", "22_map_marker_red.png", 20, 22),
-    Asset("logo", "23logo.png", 142, 24),
+    Asset("frame", "01_console_frame.png"),
+    Asset("hud", "02_hud_top.png"),
+    Asset("ruler", "03_hud_left_ruler.png"),
+    Asset("spider_button", "04_spider_button.png"),
+    Asset("character_land", "09_masked_character_land.png"),
+    Asset("character_man", "09_masked_character_man.png"),
+    Asset("new_sighting_1", "21_new_sighting（1）.png"),
+    Asset("new_sighting_2", "21_new_sighting（2）.png"),
+    Asset("new_sighting_3", "21_new_sighting（3）.png"),
+    Asset("new_sighting_4", "21_new_sighting（4）.png"),
+    Asset("marker_green", "22_map_marker_green.png"),
+    Asset("marker_red", "22_map_marker_red.png"),
+    Asset("logo", "23logo.png"),
+    Asset("chat", "chat.png"),
+    # The submitted filenames are visually reversed. Keep the internal names
+    # semantic: the audible speaker is ON and the crossed speaker is MUTED.
+    Asset("music_on", "music close.png"),
+    Asset("music_muted", "music on.png"),
+    Asset("ping", "ping.png"),
 )
 
 
-def resize_asset(source_dir: Path, asset: Asset) -> Image.Image:
-    source = Image.open(source_dir / asset.source).convert("RGBA")
-    return source.resize((asset.width, asset.height), Image.Resampling.NEAREST)
+def load_asset(source_dir: Path, asset: Asset) -> Image.Image:
+    return Image.open(source_dir / asset.source).convert("RGBA")
+
+
+def validate(images: dict[str, Image.Image]) -> None:
+    if images["frame"].size != (240, 320):
+        raise ValueError("01_console_frame.png must be exactly 240x320")
+    frame_size = images["new_sighting_1"].size
+    for index in range(2, 5):
+        if images[f"new_sighting_{index}"].size != frame_size:
+            raise ValueError("all NEW SIGHTING frames must have the same size")
 
 
 def rgb565a8_bytes(image: Image.Image) -> bytes:
@@ -64,8 +79,9 @@ def write_c(output_path: Path, images: dict[str, Image.Image]) -> None:
             '#endif\n\n'
         )
         for asset in ASSETS:
+            image = images[asset.name]
             variable = f"spidey_img_{asset.name}"
-            data = rgb565a8_bytes(images[asset.name])
+            data = rgb565a8_bytes(image)
             output.write(
                 "static const LV_ATTRIBUTE_MEM_ALIGN LV_ATTRIBUTE_LARGE_CONST "
                 f"uint8_t {variable}_map[] = {{"
@@ -78,9 +94,9 @@ def write_c(output_path: Path, images: dict[str, Image.Image]) -> None:
                 "        .magic = LV_IMAGE_HEADER_MAGIC,\n"
                 "        .cf = LV_COLOR_FORMAT_RGB565A8,\n"
                 "        .flags = 0,\n"
-                f"        .w = {asset.width},\n"
-                f"        .h = {asset.height},\n"
-                f"        .stride = {asset.width * 2},\n"
+                f"        .w = {image.width},\n"
+                f"        .h = {image.height},\n"
+                f"        .stride = {image.width * 2},\n"
                 "        .reserved_2 = 0,\n"
                 "    },\n"
                 f"    .data_size = sizeof({variable}_map),\n"
@@ -98,43 +114,37 @@ def write_header(output_path: Path) -> None:
 
 
 def compose_preview(output_path: Path, images: dict[str, Image.Image]) -> None:
-    preview = Image.new("RGBA", (240, 320), (0, 2, 18, 255))
+    preview = Image.new("RGBA", (240, 320), (0, 3, 36, 255))
     draw = ImageDraw.Draw(preview)
-    draw.rectangle((14, 16, 226, 248), fill=(3, 15, 91, 255))
-    for x in range(24, 226, 24):
-        draw.line((x, 16, x, 248), fill=(7, 43, 133, 90), width=1)
-    for y in range(28, 248, 24):
-        draw.line((14, y, 226, y), fill=(7, 43, 133, 90), width=1)
+    draw.rectangle((9, 10, 230, 270), fill=(4, 17, 104, 255))
+    for x in range(20, 231, 22):
+        draw.line((x, 12, x, 269), fill=(8, 45, 143, 180), width=1)
+    for y in range(28, 270, 22):
+        draw.line((10, y, 229, y), fill=(8, 45, 143, 180), width=1)
+
     roads = (
-        ((5, 49), (53, 92), (86, 53), (125, 96), (169, 39), (221, 88)),
-        ((0, 150), (52, 132), (89, 178), (130, 122), (169, 171), (225, 119)),
-        ((9, 215), (62, 193), (102, 229), (151, 186), (218, 224)),
-        ((48, 12), (73, 77), (54, 146), (86, 222)),
-        ((146, 11), (130, 69), (160, 137), (143, 239)),
+        ((18, 83), (61, 112), (94, 77), (133, 117), (174, 73), (226, 102)),
+        ((13, 153), (54, 139), (91, 174), (129, 137), (168, 179), (226, 143)),
+        ((15, 224), (65, 199), (104, 230), (145, 190), (221, 225)),
+        ((67, 42), (77, 104), (56, 162), (82, 247)),
+        ((165, 39), (146, 99), (175, 153), (154, 250)),
     )
     for road in roads:
-        draw.line(road, fill=(13, 67, 205, 255), width=7, joint="curve")
-        draw.line(road, fill=(14, 96, 238, 255), width=2, joint="curve")
+        draw.line(road, fill=(9, 61, 198, 255), width=7, joint="curve")
+        draw.line(road, fill=(18, 121, 255, 255), width=2, joint="curve")
 
+    preview.alpha_composite(images["marker_green"], (50, 193))
+    preview.alpha_composite(images["marker_red"], (166, 89))
     preview.alpha_composite(images["frame"], (0, 0))
-    preview.alpha_composite(images["hud"], (22, 21))
-    preview.alpha_composite(images["ruler"], (14, 47))
-    preview.alpha_composite(images["spider_button"], (204, 10))
-    preview.alpha_composite(images["tracking_button"], (2, 218))
-    preview.alpha_composite(images["character_land"], (-2, 284))
-    preview.alpha_composite(images["character_man"], (3, 256))
-    preview.alpha_composite(images["marker_green"], (137, 163))
-    # Show the same CLOSING-zone placement used by demo_spidey.c. The map is
-    # offset by (14, 16); the marker is centered at map coordinate (164, 111).
-    preview.alpha_composite(images["marker_red"], (168, 116))
-
-    draw = ImageDraw.Draw(preview)
-    draw.ellipse((147, 96, 209, 158), outline=(255, 44, 54, 235), width=2)
-    draw.text((45, 252), "CLOSING", fill=(255, 103, 74, 255), stroke_width=1,
-              stroke_fill=(3, 11, 56, 255))
-    draw.text((119, 254), "-72 dBm", fill=(226, 246, 255, 255))
-    draw.text((45, 275), "BLUE  PEER #31AED6", fill=(213, 239, 255, 255))
-    draw.text((45, 295), "OK:PING  UP/DN:TEAM", fill=(91, 219, 255, 255))
+    preview.alpha_composite(images["hud"], (20, 20))
+    preview.alpha_composite(images["ruler"], (20, 52))
+    preview.alpha_composite(images["spider_button"], (198, 10))
+    preview.alpha_composite(images["music_muted"], (7, 47))
+    preview.alpha_composite(images["character_land"], (3, 270))
+    preview.alpha_composite(images["character_man"], (14, 244))
+    preview.alpha_composite(images["chat"], (74, 282))
+    preview.alpha_composite(images["ping"], (155, 282))
+    preview.alpha_composite(images["new_sighting_1"], (65, 32))
     preview.save(output_path)
 
 
@@ -146,14 +156,15 @@ def main() -> None:
     parser.add_argument("--preview", type=Path, required=True)
     args = parser.parse_args()
 
-    images = {asset.name: resize_asset(args.source, asset) for asset in ASSETS}
+    images = {asset.name: load_asset(args.source, asset) for asset in ASSETS}
+    validate(images)
     args.c_output.parent.mkdir(parents=True, exist_ok=True)
     args.h_output.parent.mkdir(parents=True, exist_ok=True)
     args.preview.parent.mkdir(parents=True, exist_ok=True)
     write_c(args.c_output, images)
     write_header(args.h_output)
     compose_preview(args.preview, images)
-    print(f"generated {len(ASSETS)} LVGL assets and {args.preview}")
+    print(f"embedded {len(ASSETS)} PNGs without resizing; preview={args.preview}")
 
 
 if __name__ == "__main__":

@@ -11,6 +11,7 @@
 #include "bsp_battery.h"
 #include "bsp_pins.h"      // 错误日志里要打印 BSP_LCD_* 引脚号
 #include "demo.h"
+#include "spidey_audio.h"
 #include "spidey_radio.h"
 #include "ui_pixel.h"
 #include "lvgl.h"
@@ -112,6 +113,10 @@ static void on_key(bsp_btn_t btn, bsp_btn_ev_t ev, void *user) {
 }
 
 void app_main(void) {
+    bool audio_ok;
+    bool radio_ok;
+    bool spidey_ok;
+
     ESP_LOGI(TAG, "FoloToy-Card BSP demo 启动");
 
     bsp_i2c_init();
@@ -128,10 +133,13 @@ void app_main(void) {
     bsp_display_backlight(100);
 
     // 其余外设单项失败不阻塞:菜单里标 [FAIL],其他项照常可测。
-    s_ok[0] = (spidey_radio_init() == ESP_OK);
+    radio_ok = (spidey_radio_init() == ESP_OK);
     s_ok[1] = true;                                   // Display 已确认可用
     s_ok[2] = (bsp_button_init(on_key, NULL) == ESP_OK);
-    s_ok[3] = (bsp_audio_init() == ESP_OK);
+    audio_ok = (bsp_audio_init() == ESP_OK);
+    spidey_ok = radio_ok && audio_ok && (spidey_audio_init() == ESP_OK);
+    s_ok[0] = spidey_ok;
+    s_ok[3] = audio_ok;
     s_ok[4] = (bsp_battery_init() == ESP_OK);
 
     if (bsp_lvgl_lock(1000)) { enter_menu(); bsp_lvgl_unlock(); }
