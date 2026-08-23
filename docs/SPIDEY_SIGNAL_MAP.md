@@ -5,6 +5,33 @@ Each active device broadcasts a small non-connectable manufacturer payload and
 simultaneously scans for the other device. No pairing, phone, Wi-Fi, or cloud
 service is required.
 
+## Original SPIDEY visual skin
+
+The 240 x 320 screen reuses the original `SPIDEY-TRACKER` PNG artwork instead
+of approximating the interface with generic LVGL widgets. The console frame,
+top HUD, left ruler, spider/tracking buttons, character, map markers, and boot
+logo come from `assets-source/`. They are resized with nearest-neighbor
+sampling to preserve the pixel-art edges and embedded as LVGL `RGB565A8`
+constants in `main/spidey_assets.c`.
+
+The static road network is drawn underneath that skin. The green original
+marker is the local device and the red original marker is the selected peer.
+As RSSI gets stronger the peer follows a fixed visual route toward the local
+marker and its uncertainty ring shrinks. This motion is a game visualization,
+not a measured coordinate or compass direction.
+
+![SPIDEY Signal Map preview](SPIDEY_SIGNAL_MAP_PREVIEW.png)
+
+To regenerate the embedded assets after changing a source PNG:
+
+```powershell
+python tools/convert_spidey_assets.py `
+  --source assets-source `
+  --c-output main/spidey_assets.c `
+  --h-output main/spidey_assets.h `
+  --preview docs/SPIDEY_SIGNAL_MAP_PREVIEW.png
+```
+
 ## Interaction
 
 - Open `SPIDEY` from the preserved hardware-demo menu.
@@ -65,6 +92,13 @@ idf.py build
 The configuration selects 8 MB Flash, the large single-app partition, native
 USB Serial/JTAG, LVGL RGB565, and NimBLE broadcaster/observer roles.
 
+The v0.2 visual build produced an application image of `0x1277a0` bytes
+(1,210,272 bytes). It fits the `0x177000` app partition with `0x4f860` bytes
+(21%) remaining. The image arrays are `const` Flash data; they do not reserve a
+second full-screen framebuffer in the ESP32-C3's internal RAM. ESP-IDF's size
+report shows 138,122 bytes of static DRAM use (42.99%), leaving 183,174 bytes
+before runtime heap allocations.
+
 ## Required two-device acceptance
 
 1. Flash the same image to both devices and open `SPIDEY` on both.
@@ -82,4 +116,3 @@ USB Serial/JTAG, LVGL RGB565, and NimBLE broadcaster/observer roles.
 
 Hardware behavior, RF range, and zone thresholds remain unverified until this
 checklist is executed on both physical AI Passport devices.
-

@@ -4,6 +4,7 @@ idf_component_register(
          "ui_pixel_math.c"
          "spidey_tracker.c"
          "spidey_radio.c"
+         "spidey_assets.c"
          "demo_spidey.c"
          "demo_display.c"
          "demo_button.c"
